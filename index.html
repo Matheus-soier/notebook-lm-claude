@@ -1,0 +1,1286 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Guia — Claude + NotebookLM + Obsidian via MCP</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=JetBrains+Mono:wght@300;400;500;700&family=Rajdhani:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+  --bg-deep: #05070a;
+  --bg-card: rgba(10, 15, 25, 0.7);
+  --border-glow: rgba(0, 255, 170, 0.15);
+  --accent: #00ffaa;
+  --accent-dim: #00cc88;
+  --accent-blue: #00aaff;
+  --accent-purple: #a855f7;
+  --accent-pink: #ff006e;
+  --text-primary: #e0e8f0;
+  --text-secondary: #7a8a9e;
+  --text-dim: #4a5568;
+  --glass-bg: rgba(10, 20, 35, 0.55);
+  --glass-border: rgba(255, 255, 255, 0.06);
+  --scanline: rgba(0, 255, 170, 0.03);
+}
+
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: 'Rajdhani', sans-serif;
+  background: var(--bg-deep);
+  color: var(--text-primary);
+  line-height: 1.7;
+  overflow-x: hidden;
+  position: relative;
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    var(--scanline) 2px,
+    var(--scanline) 4px
+  );
+  pointer-events: none;
+  z-index: 9999;
+}
+
+canvas#particles {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.noise-overlay {
+  position: fixed;
+  inset: 0;
+  opacity: 0.035;
+  z-index: 1;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+}
+
+.wrapper {
+  position: relative;
+  z-index: 2;
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+/* ─── HERO ─── */
+.hero {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  padding: 60px 24px;
+  position: relative;
+}
+
+.hero-badge {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--accent);
+  border: 1px solid var(--border-glow);
+  padding: 8px 20px;
+  border-radius: 100px;
+  margin-bottom: 40px;
+  background: rgba(0, 255, 170, 0.04);
+  animation: fadeInUp 0.8s ease both;
+}
+
+.hero h1 {
+  font-family: 'Orbitron', sans-serif;
+  font-weight: 900;
+  font-size: clamp(2rem, 6vw, 3.8rem);
+  line-height: 1.15;
+  margin-bottom: 24px;
+  animation: glitchIn 1s ease both 0.2s;
+  position: relative;
+}
+
+.hero h1 .accent { color: var(--accent); }
+.hero h1 .blue { color: var(--accent-blue); }
+.hero h1 .purple { color: var(--accent-purple); }
+
+.hero-sub {
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 1.15rem;
+  font-weight: 400;
+  color: var(--text-secondary);
+  max-width: 560px;
+  margin-bottom: 48px;
+  animation: fadeInUp 0.8s ease both 0.5s;
+}
+
+.hero-flow {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  justify-content: center;
+  animation: fadeInUp 0.8s ease both 0.7s;
+}
+
+.flow-node {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 10px 20px;
+  border-radius: 8px;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  backdrop-filter: blur(12px);
+}
+
+.flow-node.nlm { border-color: rgba(168, 85, 247, 0.3); color: var(--accent-purple); }
+.flow-node.claude { border-color: rgba(0, 255, 170, 0.3); color: var(--accent); }
+.flow-node.obsidian { border-color: rgba(0, 170, 255, 0.3); color: var(--accent-blue); }
+
+.flow-arrow {
+  font-family: 'JetBrains Mono', monospace;
+  color: var(--text-dim);
+  font-size: 18px;
+}
+
+.scroll-hint {
+  position: absolute;
+  bottom: 40px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  animation: pulse 2s ease-in-out infinite;
+}
+
+.scroll-hint span {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.scroll-hint .line {
+  width: 1px;
+  height: 32px;
+  background: linear-gradient(to bottom, var(--accent), transparent);
+}
+
+/* ─── SECTIONS ─── */
+.section {
+  padding: 100px 0;
+  opacity: 0;
+  transform: translateY(30px);
+  transition: opacity 0.7s ease, transform 0.7s ease;
+}
+
+.section.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.section-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 4px;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.section-label::before {
+  content: '';
+  width: 24px;
+  height: 1px;
+  background: var(--accent);
+}
+
+.section h2 {
+  font-family: 'Orbitron', sans-serif;
+  font-weight: 700;
+  font-size: clamp(1.5rem, 4vw, 2.2rem);
+  margin-bottom: 32px;
+  line-height: 1.25;
+}
+
+.section p {
+  color: var(--text-secondary);
+  font-size: 1.05rem;
+  margin-bottom: 20px;
+  max-width: 700px;
+}
+
+/* ─── CARDS ─── */
+.card {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 16px;
+  padding: 32px;
+  margin-bottom: 20px;
+  backdrop-filter: blur(16px);
+  position: relative;
+  overflow: hidden;
+  transition: border-color 0.3s ease, transform 0.3s ease;
+}
+
+.card:hover {
+  border-color: rgba(0, 255, 170, 0.2);
+  transform: translateY(-2px);
+}
+
+.card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.card:hover::before { opacity: 0.6; }
+
+.card-title {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 0.9rem;
+  font-weight: 700;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.card-title .icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  flex-shrink: 0;
+}
+
+.icon.purple { background: rgba(168, 85, 247, 0.15); border: 1px solid rgba(168, 85, 247, 0.3); }
+.icon.green { background: rgba(0, 255, 170, 0.1); border: 1px solid rgba(0, 255, 170, 0.2); }
+.icon.blue { background: rgba(0, 170, 255, 0.1); border: 1px solid rgba(0, 170, 255, 0.2); }
+.icon.pink { background: rgba(255, 0, 110, 0.1); border: 1px solid rgba(255, 0, 110, 0.2); }
+
+.card p {
+  font-size: 0.95rem;
+  color: var(--text-secondary);
+  line-height: 1.7;
+}
+
+/* ─── STEP BLOCKS ─── */
+.step {
+  position: relative;
+  padding-left: 48px;
+  margin-bottom: 48px;
+}
+
+.step::before {
+  content: attr(data-step);
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: rgba(0, 255, 170, 0.08);
+  border: 1px solid rgba(0, 255, 170, 0.25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.step::after {
+  content: '';
+  position: absolute;
+  left: 15px;
+  top: 40px;
+  bottom: -40px;
+  width: 1px;
+  background: linear-gradient(to bottom, var(--border-glow), transparent);
+}
+
+.step:last-child::after { display: none; }
+
+.step h3 {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 1rem;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+
+.step p {
+  color: var(--text-secondary);
+  font-size: 0.95rem;
+  margin-bottom: 16px;
+}
+
+/* ─── CODE BLOCKS ─── */
+.code-block {
+  background: rgba(0, 0, 0, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 12px;
+  overflow: hidden;
+  margin: 16px 0;
+}
+
+.code-header {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: var(--text-dim);
+  padding: 10px 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.code-header .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.dot.r { background: #ff5f57; }
+.dot.y { background: #febc2e; }
+.dot.g { background: #28c840; }
+
+.code-body {
+  padding: 20px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  line-height: 1.8;
+  color: #c0ccda;
+  overflow-x: auto;
+  white-space: pre;
+}
+
+.code-body .comment { color: #4a5c6e; }
+.code-body .cmd { color: var(--accent); }
+.code-body .flag { color: var(--accent-blue); }
+.code-body .string { color: #fbbf24; }
+.code-body .key { color: var(--accent-purple); }
+
+/* ─── ARCHITECTURE DIAGRAM ─── */
+.arch-diagram {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+  margin: 40px 0;
+  padding: 32px;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 16px;
+  backdrop-filter: blur(12px);
+}
+
+.arch-node {
+  text-align: center;
+  padding: 24px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--glass-border);
+  background: rgba(0, 0, 0, 0.3);
+  transition: border-color 0.3s ease;
+}
+
+.arch-node:hover { border-color: var(--border-glow); }
+
+.arch-node .node-icon {
+  font-size: 28px;
+  margin-bottom: 10px;
+}
+
+.arch-node .node-name {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 0.75rem;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.arch-node .node-role {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  color: var(--text-dim);
+}
+
+.arch-arrow {
+  font-family: 'JetBrains Mono', monospace;
+  color: var(--accent);
+  font-size: 20px;
+  text-align: center;
+  animation: arrowPulse 2s ease-in-out infinite;
+}
+
+/* ─── TIP BOX ─── */
+.tip-box {
+  border-left: 3px solid var(--accent);
+  padding: 20px 24px;
+  margin: 24px 0;
+  background: rgba(0, 255, 170, 0.03);
+  border-radius: 0 12px 12px 0;
+}
+
+.tip-box .tip-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 8px;
+}
+
+.tip-box p {
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+
+/* ─── WARNING BOX ─── */
+.warn-box {
+  border-left: 3px solid var(--accent-pink);
+  padding: 20px 24px;
+  margin: 24px 0;
+  background: rgba(255, 0, 110, 0.03);
+  border-radius: 0 12px 12px 0;
+}
+
+.warn-box .warn-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--accent-pink);
+  margin-bottom: 8px;
+}
+
+.warn-box p {
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+
+/* ─── FOOTER CTA ─── */
+.footer-cta {
+  text-align: center;
+  padding: 100px 24px;
+}
+
+.footer-cta h2 {
+  font-family: 'Orbitron', sans-serif;
+  font-weight: 900;
+  font-size: clamp(1.6rem, 4vw, 2.4rem);
+  margin-bottom: 20px;
+}
+
+.footer-cta p {
+  color: var(--text-secondary);
+  max-width: 480px;
+  margin: 0 auto 40px;
+  font-size: 1.05rem;
+}
+
+.footer-cta .brand {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  letter-spacing: 3px;
+  color: var(--text-dim);
+  margin-top: 60px;
+}
+
+.footer-cta .brand a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+/* ─── CTA BUTTON ─── */
+.cta-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-family: 'Orbitron', sans-serif;
+  font-weight: 700;
+  font-size: 1rem;
+  letter-spacing: 1px;
+  padding: 18px 40px;
+  border: 2px solid var(--accent);
+  border-radius: 12px;
+  background: rgba(0, 255, 170, 0.08);
+  color: var(--accent);
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.cta-btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(0, 255, 170, 0.15), transparent);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.cta-btn:hover {
+  background: rgba(0, 255, 170, 0.15);
+  box-shadow: 0 0 30px rgba(0, 255, 170, 0.2), 0 0 60px rgba(0, 255, 170, 0.1);
+  transform: translateY(-2px);
+}
+
+.cta-btn:hover::before { opacity: 1; }
+
+.cta-btn .btn-icon {
+  font-size: 1.3rem;
+}
+
+/* ─── FEATURE GRID ─── */
+.feature-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+  margin: 24px 0;
+}
+
+.feature-item {
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid var(--glass-border);
+  border-radius: 12px;
+  padding: 20px;
+  transition: border-color 0.3s ease;
+}
+
+.feature-item:hover {
+  border-color: rgba(168, 85, 247, 0.3);
+}
+
+.feature-item .feat-icon {
+  font-size: 20px;
+  margin-bottom: 10px;
+}
+
+.feature-item .feat-name {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-primary);
+  margin-bottom: 4px;
+}
+
+.feature-item .feat-desc {
+  font-size: 0.85rem;
+  color: var(--text-dim);
+}
+
+/* ─── REPO LINK ─── */
+.repo-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  color: var(--accent-purple);
+  text-decoration: none;
+  padding: 8px 16px;
+  border: 1px solid rgba(168, 85, 247, 0.25);
+  border-radius: 8px;
+  background: rgba(168, 85, 247, 0.06);
+  margin: 16px 0;
+  transition: all 0.3s ease;
+}
+
+.repo-link:hover {
+  background: rgba(168, 85, 247, 0.12);
+  border-color: rgba(168, 85, 247, 0.4);
+}
+
+/* ─── DIVIDER ─── */
+.divider {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--border-glow), transparent);
+  margin: 20px 0;
+}
+
+/* ─── ANIMATIONS ─── */
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes glitchIn {
+  0% { opacity: 0; transform: translateY(20px) skewX(-2deg); }
+  60% { opacity: 1; transform: translateY(-2px) skewX(1deg); }
+  80% { transform: translateY(1px) skewX(-0.5deg); }
+  100% { transform: translateY(0) skewX(0); }
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 0.4; }
+  50% { opacity: 1; }
+}
+
+@keyframes arrowPulse {
+  0%, 100% { opacity: 0.4; }
+  50% { opacity: 1; }
+}
+
+/* ─── RESPONSIVE ─── */
+@media (max-width: 700px) {
+  .arch-diagram {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .arch-arrow { transform: rotate(90deg); }
+  .hero-flow { flex-direction: column; }
+  .flow-arrow { transform: rotate(90deg); }
+  .step { padding-left: 40px; }
+  .wrapper { padding: 0 16px; }
+  .card { padding: 24px; }
+}
+</style>
+</head>
+<body>
+
+<canvas id="particles"></canvas>
+<div class="noise-overlay"></div>
+
+<div class="wrapper">
+
+  <!-- ═══ HERO ═══ -->
+  <section class="hero">
+    <div class="hero-badge">guia de implementação</div>
+    <h1>
+      <span class="purple">NotebookLM</span> +<br>
+      <span class="accent">Claude</span> +
+      <span class="blue">Obsidian</span>
+    </h1>
+    <p class="hero-sub">
+      Conecte contexto, execução e documentação em um pipeline automatizado usando o protocolo MCP.
+    </p>
+    <div class="hero-flow">
+      <span class="flow-node nlm">NotebookLM</span>
+      <span class="flow-arrow">→</span>
+      <span class="flow-node claude">Claude</span>
+      <span class="flow-arrow">→</span>
+      <span class="flow-node obsidian">Obsidian</span>
+    </div>
+    <div class="scroll-hint">
+      <span>scroll</span>
+      <div class="line"></div>
+    </div>
+  </section>
+
+  <!-- ═══ VISÃO GERAL ═══ -->
+  <section class="section" id="overview">
+    <div class="section-label">00 — visão geral</div>
+    <h2>O que você vai construir</h2>
+    <p>Um pipeline onde o NotebookLM funciona como base de conhecimento especializada, o Claude executa tarefas com esse contexto, e o Obsidian documenta tudo automaticamente.</p>
+
+    <div class="arch-diagram">
+      <div class="arch-node">
+        <div class="node-icon">📚</div>
+        <div class="node-name" style="color: var(--accent-purple);">NotebookLM</div>
+        <div class="node-role">contexto</div>
+      </div>
+      <div class="arch-arrow">→</div>
+      <div class="arch-node">
+        <div class="node-icon">⚡</div>
+        <div class="node-name" style="color: var(--accent);">Claude</div>
+        <div class="node-role">execução</div>
+      </div>
+      <div class="arch-arrow">→</div>
+      <div class="arch-node">
+        <div class="node-icon">📝</div>
+        <div class="node-name" style="color: var(--accent-blue);">Obsidian</div>
+        <div class="node-role">documentação</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <div class="icon green">⚙</div>
+        Como funciona
+      </div>
+      <p>O protocolo MCP (Model Context Protocol) permite que agentes de IA se conectem a ferramentas externas como servidores. Você configura um MCP Server pro NotebookLM e outro pro Obsidian. O Claude se conecta nos dois e orquestra o fluxo: puxa contexto de um, executa, e anota no outro.</p>
+    </div>
+  </section>
+
+  <!-- ═══ PRÉ-REQUISITOS ═══ -->
+  <section class="section" id="prereqs">
+    <div class="section-label">01 — pré-requisitos</div>
+    <h2>O que você precisa ter</h2>
+
+    <div class="card">
+      <div class="card-title"><div class="icon green">✓</div> Stack necessária</div>
+      <p><strong style="color: var(--text-primary);">Python 3.10+</strong> — base para as bibliotecas e MCP servers</p>
+      <p><strong style="color: var(--text-primary);">Node.js 18+</strong> — necessário para o MCP server do Obsidian</p>
+      <p><strong style="color: var(--text-primary);">Obsidian</strong> — com o plugin "Local REST API" instalado e ativado</p>
+      <p><strong style="color: var(--text-primary);">Conta Google</strong> — com acesso ao NotebookLM (versão gratuita funciona)</p>
+      <p><strong style="color: var(--text-primary);">Claude Desktop</strong> — ou Claude Code para rodar os MCP servers</p>
+    </div>
+
+    <div class="warn-box">
+      <div class="warn-label">⚠ atenção</div>
+      <p>A biblioteca <code>notebooklm-py</code> usa APIs internas não documentadas do Google. Funciona pra projetos pessoais e protótipos, mas pode quebrar se o Google mudar endpoints. Para uso empresarial, considere a NotebookLM Enterprise API (paga).</p>
+    </div>
+  </section>
+
+  <!-- ═══ ETAPA 1 ═══ -->
+  <section class="section" id="step1">
+    <div class="section-label">02 — etapa 1</div>
+    <h2>Configurar o NotebookLM</h2>
+
+    <div class="step" data-step="1">
+      <h3>Instalar a biblioteca notebooklm-py</h3>
+      <p>Essa lib dá acesso programático completo ao NotebookLM consumer via Python e CLI.</p>
+      <div class="code-block">
+        <div class="code-header">
+          <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+          terminal
+        </div>
+        <div class="code-body"><span class="comment"># Instalar a biblioteca com suporte a login via browser</span>
+<span class="cmd">pip</span> install <span class="string">notebooklm-py</span>
+<span class="cmd">pip</span> install <span class="string">"notebooklm-py[browser]"</span>
+<span class="cmd">playwright</span> install chromium</div>
+      </div>
+    </div>
+
+    <div class="step" data-step="2">
+      <h3>Autenticar no Google</h3>
+      <p>O primeiro login abre o browser pra você autorizar com sua conta Google.</p>
+      <div class="code-block">
+        <div class="code-header">
+          <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+          terminal
+        </div>
+        <div class="code-body"><span class="cmd">notebooklm</span> login</div>
+      </div>
+    </div>
+
+    <div class="step" data-step="3">
+      <h3>Criar e alimentar um Notebook</h3>
+      <p>Crie um notebook pro seu projeto e adicione todas as sources — URLs, PDFs, vídeos do YouTube, docs do Drive.</p>
+      <div class="code-block">
+        <div class="code-header">
+          <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+          terminal
+        </div>
+        <div class="code-body"><span class="comment"># Criar notebook</span>
+<span class="cmd">notebooklm</span> create <span class="string">"Projeto SP3 — Cliente X"</span>
+
+<span class="comment"># Selecionar o notebook criado</span>
+<span class="cmd">notebooklm</span> use <span class="flag">&lt;notebook_id&gt;</span>
+
+<span class="comment"># Adicionar sources</span>
+<span class="cmd">notebooklm</span> source add <span class="string">"https://site-do-cliente.com"</span>
+<span class="cmd">notebooklm</span> source add <span class="string">"./briefing-cliente.pdf"</span>
+<span class="cmd">notebooklm</span> source add <span class="string">"https://youtube.com/watch?v=VIDEO_ID"</span>
+
+<span class="comment"># Testar uma query</span>
+<span class="cmd">notebooklm</span> ask <span class="string">"Quais são os principais serviços desse cliente?"</span></div>
+      </div>
+    </div>
+
+    <div class="tip-box">
+      <div class="tip-label">💡 dica</div>
+      <p>Crie notebooks separados por projeto ou cliente. Quanto mais focado o contexto, melhores as respostas. Jogue tudo que é relevante: briefings, sites, vídeos, concorrência, cases.</p>
+    </div>
+  </section>
+
+  <!-- ═══ NOTEBOOKLM-PY DEEP DIVE ═══ -->
+  <section class="section" id="notebooklm-py">
+    <div class="section-label">02.1 — notebooklm-py</div>
+    <h2>O poder da biblioteca</h2>
+    <p>A <code>notebooklm-py</code> não é só um wrapper básico. Ela dá acesso a funcionalidades que nem a interface web expõe — incluindo exports, downloads em batch e integração nativa com Claude Code.</p>
+
+    <a href="https://github.com/teng-lin/notebooklm-py" target="_blank" class="repo-link">⬡ github.com/teng-lin/notebooklm-py — 3.1k stars</a>
+
+    <div class="card">
+      <div class="card-title"><div class="icon purple">🎙</div> Geração de conteúdo via CLI</div>
+      <p>A lib permite gerar todos os tipos de artefato do NotebookLM direto do terminal — podcasts, vídeos, quizzes, flashcards, slide decks, infográficos, mind maps e tabelas de dados.</p>
+      <div class="code-block">
+        <div class="code-header">
+          <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+          geração de conteúdo
+        </div>
+        <div class="code-body"><span class="comment"># Gerar podcast (Audio Overview)</span>
+<span class="cmd">notebooklm</span> generate audio <span class="string">"focado em estratégia"</span> <span class="flag">--wait</span>
+
+<span class="comment"># Gerar vídeo estilo whiteboard</span>
+<span class="cmd">notebooklm</span> generate video <span class="flag">--style</span> whiteboard <span class="flag">--wait</span>
+
+<span class="comment"># Gerar quiz avançado</span>
+<span class="cmd">notebooklm</span> generate quiz <span class="flag">--difficulty</span> hard
+
+<span class="comment"># Gerar flashcards</span>
+<span class="cmd">notebooklm</span> generate flashcards <span class="flag">--quantity</span> more
+
+<span class="comment"># Gerar slide deck, infográfico, mind map</span>
+<span class="cmd">notebooklm</span> generate slide-deck
+<span class="cmd">notebooklm</span> generate infographic <span class="flag">--orientation</span> portrait
+<span class="cmd">notebooklm</span> generate mind-map
+<span class="cmd">notebooklm</span> generate data-table <span class="string">"compare os serviços"</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><div class="icon blue">⬇</div> Downloads e exports</div>
+      <p>Tudo que o NotebookLM gera pode ser baixado em formatos úteis — coisa que a interface web não oferece. Exports em Markdown, JSON, CSV, PDF e MP3/MP4.</p>
+      <div class="code-block">
+        <div class="code-header">
+          <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+          downloads
+        </div>
+        <div class="code-body"><span class="comment"># Baixar podcast em MP3</span>
+<span class="cmd">notebooklm</span> download audio <span class="string">./podcast.mp3</span>
+
+<span class="comment"># Baixar vídeo em MP4</span>
+<span class="cmd">notebooklm</span> download video <span class="string">./overview.mp4</span>
+
+<span class="comment"># Quiz em Markdown (pronto pra Obsidian)</span>
+<span class="cmd">notebooklm</span> download quiz <span class="flag">--format</span> markdown <span class="string">./quiz.md</span>
+
+<span class="comment"># Flashcards em JSON</span>
+<span class="cmd">notebooklm</span> download flashcards <span class="flag">--format</span> json <span class="string">./cards.json</span>
+
+<span class="comment"># Slide deck em PDF</span>
+<span class="cmd">notebooklm</span> download slide-deck <span class="string">./slides.pdf</span>
+
+<span class="comment"># Mind map em JSON (editável)</span>
+<span class="cmd">notebooklm</span> download mind-map <span class="string">./mindmap.json</span>
+
+<span class="comment"># Tabela de dados em CSV</span>
+<span class="cmd">notebooklm</span> download data-table <span class="string">./data.csv</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><div class="icon green">🤖</div> Integração com Claude Code (Skill)</div>
+      <p>A lib inclui uma skill nativa pro Claude Code. Depois de instalar, o Claude entende comandos em linguagem natural pra operar o NotebookLM.</p>
+      <div class="code-block">
+        <div class="code-header">
+          <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+          claude code skill
+        </div>
+        <div class="code-body"><span class="comment"># Instalar a skill no Claude Code</span>
+<span class="cmd">notebooklm</span> skill install
+
+<span class="comment"># Agora o Claude entende:</span>
+<span class="string">"Cria um podcast sobre o briefing do cliente"</span>
+<span class="string">"Baixa o quiz em markdown"</span>
+<span class="string">"Gera um vídeo sobre os principais serviços"</span>
+<span class="string">"/notebooklm generate video"</span></div>
+      </div>
+    </div>
+
+    <h3 style="margin-top: 32px; font-family: 'Orbitron', sans-serif; font-size: 0.95rem; margin-bottom: 20px;">Funcionalidades exclusivas da CLI (que a web não tem)</h3>
+
+    <div class="feature-grid">
+      <div class="feature-item">
+        <div class="feat-icon">📦</div>
+        <div class="feat-name">Batch downloads</div>
+        <div class="feat-desc">Baixa todos os artefatos de um tipo de uma vez</div>
+      </div>
+      <div class="feature-item">
+        <div class="feat-icon">🃏</div>
+        <div class="feat-name">Export de flashcards</div>
+        <div class="feat-desc">JSON, Markdown ou HTML estruturado</div>
+      </div>
+      <div class="feature-item">
+        <div class="feat-icon">🧠</div>
+        <div class="feat-name">Mind map editável</div>
+        <div class="feat-desc">JSON hierárquico pra ferramentas de visualização</div>
+      </div>
+      <div class="feature-item">
+        <div class="feat-icon">📊</div>
+        <div class="feat-name">Tabelas em CSV</div>
+        <div class="feat-desc">Download direto em spreadsheet</div>
+      </div>
+      <div class="feature-item">
+        <div class="feat-icon">📄</div>
+        <div class="feat-name">Fulltext de sources</div>
+        <div class="feat-desc">Acessa o texto indexado de qualquer fonte</div>
+      </div>
+      <div class="feature-item">
+        <div class="feat-icon">🔗</div>
+        <div class="feat-name">Sharing via API</div>
+        <div class="feat-desc">Gerencia permissões sem abrir a interface</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><div class="icon purple">🐍</div> Uso via Python (Async API)</div>
+      <p>Pra quem quer automatizar pipelines mais complexos, a lib expõe uma API Python completa com namespaces: notebooks, sources, artifacts, chat, research, notes, settings e sharing.</p>
+      <div class="code-block">
+        <div class="code-header">
+          <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+          python
+        </div>
+        <div class="code-body"><span class="key">from</span> notebooklm <span class="key">import</span> NotebookLMClient
+
+<span class="key">async with</span> NotebookLMClient() <span class="key">as</span> client:
+    <span class="comment"># Criar notebook</span>
+    nb = <span class="key">await</span> client.notebooks.create(<span class="string">"Meu Projeto"</span>)
+    
+    <span class="comment"># Adicionar sources</span>
+    <span class="key">await</span> client.sources.add_url(nb.id, <span class="string">"https://exemplo.com"</span>)
+    <span class="key">await</span> client.sources.add_file(nb.id, <span class="string">"./briefing.pdf"</span>)
+    
+    <span class="comment"># Fazer queries</span>
+    resp = <span class="key">await</span> client.chat.ask(nb.id, <span class="string">"Resuma os pontos principais"</span>)
+    <span class="cmd">print</span>(resp.answer)
+    
+    <span class="comment"># Gerar artefatos</span>
+    <span class="key">await</span> client.artifacts.generate_audio(nb.id, <span class="string">"estilo podcast"</span>)</div>
+      </div>
+    </div>
+
+    <div class="warn-box">
+      <div class="warn-label">⚠ sobre estabilidade</div>
+      <p>A <code>notebooklm-py</code> usa as mesmas APIs internas que a interface web do NotebookLM consome. Se o Google muda os endpoints, a lib quebra — mas o projeto tem monitoramento automático (RPC Health Check) e é atualizado frequentemente. A sessão do Google expira a cada 1-2 semanas: rode <code>notebooklm login</code> novamente quando der erro de auth.</p>
+    </div>
+
+    <div class="tip-box">
+      <div class="tip-label">💡 parallel safety</div>
+      <p>Se rodar múltiplos agentes em paralelo, passe o notebook ID explicitamente com <code>-n &lt;notebook_id&gt;</code> em vez de depender do <code>notebooklm use</code>. O contexto é salvo em <code>~/.notebooklm/context.json</code> e agentes concorrentes podem sobrescrever uns aos outros.</p>
+    </div>
+  </section>
+
+  <!-- ═══ ETAPA 2 ═══ -->
+  <section class="section" id="step2">
+    <div class="section-label">03 — etapa 2</div>
+    <h2>Configurar o Obsidian + MCP</h2>
+
+    <div class="step" data-step="1">
+      <h3>Instalar o plugin Local REST API no Obsidian</h3>
+      <p>Abra o Obsidian → Settings → Community Plugins → Procure por <strong>"Local REST API"</strong> → Instale e ative. Copie a API Key que ele gera.</p>
+    </div>
+
+    <div class="step" data-step="2">
+      <h3>Instalar o MCP Server do Obsidian</h3>
+      <p>Esse server expõe seu vault como ferramenta MCP — permitindo que o Claude leia, escreva e busque notas.</p>
+      <div class="code-block">
+        <div class="code-header">
+          <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+          terminal
+        </div>
+        <div class="code-body"><span class="cmd">npm</span> install <span class="flag">-g</span> <span class="string">obsidian-mcp-server</span></div>
+      </div>
+    </div>
+
+    <div class="step" data-step="3">
+      <h3>Testar a conexão</h3>
+      <p>Garanta que o Obsidian está aberto com o vault e o plugin ativo antes de rodar.</p>
+      <div class="code-block">
+        <div class="code-header">
+          <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+          terminal
+        </div>
+        <div class="code-body"><span class="comment"># Definir variáveis de ambiente</span>
+<span class="cmd">export</span> <span class="key">OBSIDIAN_API_KEY</span>=<span class="string">"sua-api-key-aqui"</span>
+<span class="cmd">export</span> <span class="key">OBSIDIAN_VAULT_PATH</span>=<span class="string">"/caminho/para/seu/vault"</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ ETAPA 3 ═══ -->
+  <section class="section" id="step3">
+    <div class="section-label">04 — etapa 3</div>
+    <h2>Configurar o MCP do NotebookLM</h2>
+
+    <div class="step" data-step="1">
+      <h3>Instalar o SDK com MCP integrado</h3>
+      <p>O <code>notebooklm_sdk</code> já vem com um servidor MCP embutido que expõe os notebooks como ferramentas.</p>
+      <div class="code-block">
+        <div class="code-header">
+          <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+          terminal
+        </div>
+        <div class="code-body"><span class="cmd">pip</span> install <span class="string">notebooklm-sdk</span>
+
+<span class="comment"># Autenticar</span>
+<span class="cmd">notebooklm-mcp-auth</span></div>
+      </div>
+    </div>
+
+    <div class="step" data-step="2">
+      <h3>Testar o MCP server</h3>
+      <p>O servidor roda via stdio — ideal pra integrar com Claude Desktop ou Claude Code.</p>
+      <div class="code-block">
+        <div class="code-header">
+          <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+          terminal
+        </div>
+        <div class="code-body"><span class="comment"># Rodar o MCP server</span>
+<span class="cmd">notebooklm-mcp</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ ETAPA 4 ═══ -->
+  <section class="section" id="step4">
+    <div class="section-label">05 — etapa 4</div>
+    <h2>Conectar tudo no Claude</h2>
+
+    <div class="step" data-step="1">
+      <h3>Configurar os MCP Servers no Claude</h3>
+      <p>Edite o arquivo de configuração do Claude Desktop ou Claude Code para registrar os dois servers.</p>
+      <div class="code-block">
+        <div class="code-header">
+          <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+          claude_desktop_config.json
+        </div>
+        <div class="code-body">{
+  <span class="key">"mcpServers"</span>: {
+    <span class="key">"notebooklm"</span>: {
+      <span class="key">"command"</span>: <span class="string">"notebooklm-mcp"</span>,
+      <span class="key">"env"</span>: {
+        <span class="key">"NOTEBOOKLM_PROJECT_NUMBER"</span>: <span class="string">"SEU_PROJECT_NUMBER"</span>,
+        <span class="key">"NOTEBOOKLM_LOCATION"</span>: <span class="string">"global"</span>
+      }
+    },
+    <span class="key">"obsidian"</span>: {
+      <span class="key">"command"</span>: <span class="string">"obsidian-mcp-server"</span>,
+      <span class="key">"env"</span>: {
+        <span class="key">"OBSIDIAN_API_KEY"</span>: <span class="string">"SUA_API_KEY"</span>,
+        <span class="key">"OBSIDIAN_VAULT_PATH"</span>: <span class="string">"/caminho/do/vault"</span>
+      }
+    }
+  }
+}</div>
+      </div>
+    </div>
+
+    <div class="step" data-step="2">
+      <h3>Reiniciar o Claude</h3>
+      <p>Feche e abra o Claude Desktop. Os dois servers devem aparecer na lista de ferramentas MCP disponíveis. No Claude Code, basta rodar <code>claude</code> no terminal.</p>
+    </div>
+
+    <div class="step" data-step="3">
+      <h3>Testar o pipeline completo</h3>
+      <p>Agora o Claude tem acesso aos dois mundos. Teste com um prompt que use os dois:</p>
+      <div class="code-block">
+        <div class="code-header">
+          <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+          prompt para o claude
+        </div>
+        <div class="code-body"><span class="string">"Consulte meu notebook 'Projeto SP3 — Cliente X'
+no NotebookLM e me diga quais são os 3 principais
+serviços do cliente.
+
+Depois, crie uma nota no meu Obsidian em
+'/Projetos/ClienteX/resumo-servicos.md' com
+essas informações e a data de hoje."</span></div>
+      </div>
+    </div>
+
+    <div class="tip-box">
+      <div class="tip-label">💡 dica</div>
+      <p>No Claude Code, você pode criar um arquivo <code>CLAUDE.md</code> na raiz do projeto com instruções padrão tipo: "Sempre consulte o NotebookLM antes de executar tarefas e documente cada ação no Obsidian em /Logs/". Isso vira comportamento automático.</p>
+    </div>
+  </section>
+
+  <!-- ═══ FLUXOS DE USO ═══ -->
+  <section class="section" id="usecases">
+    <div class="section-label">06 — fluxos de uso</div>
+    <h2>Exemplos práticos do dia a dia</h2>
+
+    <div class="card">
+      <div class="card-title"><div class="icon purple">📋</div> Gestão de clientes</div>
+      <p>Notebook alimentado com briefing, site e concorrência do cliente. Claude consulta pra gerar copys, estratégias ou análises. Cada entrega é logada no Obsidian com data, tipo de entrega e status.</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><div class="icon green">🎯</div> Produção de conteúdo</div>
+      <p>Notebook com referências de conteúdo, scripts anteriores e análise de performance. Claude puxa o contexto pra criar novos roteiros. Cada script gerado é salvo no vault com tags de pilar e plataforma.</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><div class="icon blue">📊</div> Análise de campanhas</div>
+      <p>Notebook com documentação de campanhas, KPIs e benchmarks. Claude analisa os dados e gera relatórios. As conclusões e próximos passos ficam documentados no Obsidian por período.</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><div class="icon pink">🧠</div> Base de conhecimento pessoal</div>
+      <p>Notebook com tudo que você está estudando — cursos, artigos, vídeos. Claude responde suas dúvidas com base nesse material. As anotações e insights vão pro vault automaticamente.</p>
+    </div>
+  </section>
+
+  <!-- ═══ ROTA ALTERNATIVA ═══ -->
+  <section class="section" id="alternative">
+    <div class="section-label">07 — rota alternativa</div>
+    <h2>Caminho simplificado (sem MCP)</h2>
+
+    <p>Se você quer algo mais estável e sem dependência de APIs não-oficiais, existe uma rota mais simples usando Google Drive como ponte.</p>
+
+    <div class="step" data-step="1">
+      <h3>Sincronizar Obsidian com Google Drive</h3>
+      <p>Instale o Google Drive Desktop e adicione seu vault do Obsidian como pasta sincronizada. Todos os seus arquivos .md ficam acessíveis no Drive automaticamente.</p>
+    </div>
+
+    <div class="step" data-step="2">
+      <h3>Importar no NotebookLM via Drive</h3>
+      <p>Dentro do NotebookLM, adicione sources via Google Drive. Selecione os arquivos do seu vault. Eles ficam sincronizados — quando você atualiza no Obsidian, o NotebookLM reflete.</p>
+    </div>
+
+    <div class="step" data-step="3">
+      <h3>Fluxo manual assistido</h3>
+      <p>Consulte o NotebookLM normalmente. Copie insights relevantes de volta pro Obsidian. Não é automatizado, mas é 100% estável e gratuito.</p>
+    </div>
+
+    <div class="tip-box">
+      <div class="tip-label">💡 quando usar cada rota</div>
+      <p><strong style="color: var(--accent);">MCP completo</strong> → quando você quer automação real, pipeline de agente, zero trabalho manual. Ideal pra quem já usa Claude Code.<br>
+      <strong style="color: var(--accent-blue);">Google Drive</strong> → quando quer estabilidade máxima e não se importa com o fluxo manual. Ideal pra começar.</p>
+    </div>
+  </section>
+
+  <!-- ═══ TROUBLESHOOTING ═══ -->
+  <section class="section" id="troubleshooting">
+    <div class="section-label">08 — troubleshooting</div>
+    <h2>Problemas comuns</h2>
+
+    <div class="card">
+      <div class="card-title"><div class="icon pink">!</div> Erro de autenticação no notebooklm-py</div>
+      <p>Rode <code>notebooklm login</code> novamente. A sessão expira. Se persistir, delete o cache em <code>~/.notebooklm/</code> e refaça o login.</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><div class="icon pink">!</div> Obsidian MCP não conecta</div>
+      <p>Verifique se o Obsidian está aberto e o plugin Local REST API está ativo. Confirme que a porta padrão (27123) não está bloqueada. Teste com <code>curl http://localhost:27123</code>.</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><div class="icon pink">!</div> Claude não lista os MCP servers</div>
+      <p>Confirme que o arquivo <code>claude_desktop_config.json</code> está no path correto. No Mac: <code>~/Library/Application Support/Claude/</code>. No Windows: <code>%APPDATA%/Claude/</code>. Reinicie o Claude depois de editar.</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><div class="icon pink">!</div> API do NotebookLM quebrou</div>
+      <p>A <code>notebooklm-py</code> usa endpoints internos que podem mudar. Atualize a lib: <code>pip install --upgrade notebooklm-py</code>. Se não resolver, cheque as issues no GitHub do projeto.</p>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- ═══ FOOTER CTA ═══ -->
+  <section class="footer-cta">
+    <h2>Quer dominar IA na prática?</h2>
+    <p>Esse guia é só o começo. Na segunda turma do meu treinamento com IA, você vai aprender a construir pipelines completos, automações reais e fluxos que economizam horas por semana.</p>
+    <a href="https://chat.whatsapp.com/DcO5zrF9MFt6cX6JDgrRLp?mode=gi_t" target="_blank" class="cta-btn">
+      <span class="btn-icon">💬</span>
+      Entrar no grupo da 2ª turma
+    </a>
+    <div class="brand" style="margin-top: 48px;">
+      por <a href="https://instagram.com/eusoier" target="_blank">@eusoier</a>
+    </div>
+  </section>
+
+</div>
+
+<script>
+// ─── PARTICLE NETWORK ───
+const canvas = document.getElementById('particles');
+const ctx = canvas.getContext('2d');
+let particles = [];
+const PARTICLE_COUNT = 60;
+
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+
+function createParticles() {
+  particles = [];
+  for (let i = 0; i < PARTICLE_COUNT; i++) {
+    particles.push({
+      x: Math.random() * canvas.width,
+      y: Math.random() * canvas.height,
+      vx: (Math.random() - 0.5) * 0.3,
+      vy: (Math.random() - 0.5) * 0.3,
+      r: Math.random() * 1.5 + 0.5,
+      a: Math.random() * 0.3 + 0.1,
+    });
+  }
+}
+
+function drawParticles() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  
+  particles.forEach((p, i) => {
+    p.x += p.vx;
+    p.y += p.vy;
+    if (p.x < 0) p.x = canvas.width;
+    if (p.x > canvas.width) p.x = 0;
+    if (p.y < 0) p.y = canvas.height;
+    if (p.y > canvas.height) p.y = 0;
+
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(0, 255, 170, ${p.a})`;
+    ctx.fill();
+
+    for (let j = i + 1; j < particles.length; j++) {
+      const dx = p.x - particles[j].x;
+      const dy = p.y - particles[j].y;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist < 120) {
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(particles[j].x, particles[j].y);
+        ctx.strokeStyle = `rgba(0, 255, 170, ${0.06 * (1 - dist / 120)})`;
+        ctx.lineWidth = 0.5;
+        ctx.stroke();
+      }
+    }
+  });
+
+  requestAnimationFrame(drawParticles);
+}
+
+resize();
+createParticles();
+drawParticles();
+window.addEventListener('resize', () => { resize(); createParticles(); });
+
+// ─── SCROLL REVEAL ───
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) entry.target.classList.add('visible');
+  });
+}, { threshold: 0.1 });
+
+document.querySelectorAll('.section').forEach(s => observer.observe(s));
+</script>
+
+</body>
+</html>
